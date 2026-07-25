@@ -47,10 +47,21 @@ export default function LeadDetail() {
   };
 
   const validateLead = () => {
-    if (!lead.child_name.trim()) return 'Child name is required.';
-    if (!lead.parent_name.trim()) return 'Parent name is required.';
-    if (!lead.child_age || lead.child_age <= 0) return 'Please enter a valid child age.';
-    if (!lead.phone || lead.phone.length < 10) return 'Please enter a valid phone number.';
+    if (!lead.child_name || !lead.child_name.trim()) return 'Child name is required.';
+    if (!lead.parent_name || !lead.parent_name.trim()) return 'Parent name is required.';
+    if (!lead.child_age || isNaN(lead.child_age) || lead.child_age <= 0 || lead.child_age > 18) {
+      return 'Please enter a valid child age (1-18).';
+    }
+    const phoneRegex = /^[0-9]{10}$/;
+    if (!lead.phone || !phoneRegex.test(lead.phone)) {
+      return 'Please enter exactly a 10-digit phone number.';
+    }
+    if (lead.email) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(lead.email)) {
+        return 'Please enter a valid email address.';
+      }
+    }
     return null;
   };
 
@@ -126,9 +137,12 @@ export default function LeadDetail() {
         <div className="grid grid-cols-2 gap-4">
           <Input label="Child Name" name="child_name" value={lead.child_name} onChange={handleLeadChange} disabled={isClosed && !isNew} />
           <Input label="Parent Name" name="parent_name" value={lead.parent_name} onChange={handleLeadChange} disabled={isClosed && !isNew} />
-          <Input label="Child Age" name="child_age" type="number" value={lead.child_age} onChange={handleLeadChange} disabled={isClosed && !isNew} />
-          <Input label="Phone" name="phone" value={lead.phone} onChange={handleLeadChange} disabled={isClosed && !isNew} />
-          <Input label="Email" name="email" value={lead.email || ''} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Child Age" name="child_age" type="number" min="1" max="18" value={lead.child_age} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Phone (10 digits)" name="phone" type="tel" maxLength="10" pattern="[0-9]{10}" value={lead.phone} onChange={(e) => {
+            const val = e.target.value.replace(/\D/g, '');
+            handleLeadChange({ target: { name: 'phone', value: val } });
+          }} disabled={isClosed && !isNew} />
+          <Input label="Email" name="email" type="email" value={lead.email || ''} onChange={handleLeadChange} disabled={isClosed && !isNew} />
           
           <Select label="Status" name="status" value={lead.status} onChange={handleLeadChange} disabled={isClosed && !isNew} options={['New', 'Contacted', 'Demo Scheduled', 'Demo Completed', 'Converted', 'Lost']} />
           <Select label="Centre" name="preferred_centre" value={lead.preferred_centre} onChange={handleLeadChange} disabled={isClosed && !isNew} options={['Downtown', 'Westside', 'East End', 'North Hills']} />
