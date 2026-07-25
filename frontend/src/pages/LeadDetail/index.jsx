@@ -46,7 +46,21 @@ export default function LeadDetail() {
     setLead(prev => ({ ...prev, [name]: value }));
   };
 
+  const validateLead = () => {
+    if (!lead.child_name.trim()) return 'Child name is required.';
+    if (!lead.parent_name.trim()) return 'Parent name is required.';
+    if (!lead.child_age || lead.child_age <= 0) return 'Please enter a valid child age.';
+    if (!lead.phone || lead.phone.length < 10) return 'Please enter a valid phone number.';
+    return null;
+  };
+
   const saveLead = async () => {
+    const validationError = validateLead();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     try {
       setError(null);
       if (isNew) {
