@@ -1,0 +1,176 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import api from '../../api';
+import { formatKolkataTime } from '../../utils/date';
+import Input from './Input';
+import Select from './Select';
+
+export default function LeadDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isNew = id === 'new';
+
+  const [lead, setLead] = useState({
+    parent_name: '', child_name: '', child_age: '', phone: '', email: '', 
+    preferred_centre: 'Downtown', source: 'Website', assigned_owner: 'Alice', 
+    status: 'New', notes: ''
+  });
+  
+  const [followUp, setFollowUp] = useState({
+    channel: 'Phone', outcome: '', notes: '', next_follow_up_date: ''
+  });
+
+  const [loading, setLoading] = useState(!isNew);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!isNew) {
+      fetchLead();
+    }
+  }, [id]);
+
+  const fetchLead = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get(`leads/${id}/`);
+      setLead(res.data);
+    } catch (err) {
+      setError('Failed to fetch lead details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLeadChange = (e) => {
+    const { name, value } = e.target;
+    setLead(prev => ({ ...prev, [name]: value }));
+  };
+
+  const saveLead = async () => {
+    try {
+      setError(null);
+      if (isNew) {
+        await api.post('leads/', lead);
+        navigate('/leads');
+      } else {
+        await api.put(`leads/${id}/`, lead);
+        fetchLead();
+        alert('Lead updated successfully');
+      }
+    } catch (err) {
+      if (err.response?.data) {
+        const errors = Object.values(err.response.data).flat().join(', ');
+        setError(errors);
+      } else {
+        setError('An error occurred while saving.');
+      }
+    }
+  };
+
+  const addFollowUp = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('followups/', { ...followUp, lead: id });
+      setFollowUp({ channel: 'Phone', outcome: '', notes: '', next_follow_up_date: '' });
+      fetchLead();
+    } catch (err) {
+      setError('Failed to add follow up');
+    }
+  };
+
+  const archiveLead = async () => {
+    if (window.confirm('Are you sure you want to archive this lead?')) {
+      await api.post(`leads/${id}/archive/`);
+      navigate('/leads');
+    }
+  };
+
+  if (loading) return <div className="p-8">Loading...</div>;
+
+  const isClosed = ['Converted', 'Lost'].includes(lead.status);
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8">
+      <div className="flex justify-between items-center">
+        <div className="flex items-center space-x-4">
+          <button onClick={() => navigate('/leads')} className="text-gray-500 hover:text-gray-700 font-medium text-lg">
+            &larr; Back
+          </button>
+          <h1 className="text-2xl font-bold">{isNew ? 'New Lead' : lead.child_name}</h1>
+        </div>
+        {!isNew && (
+          <button onClick={archiveLead} className="px-4 py-2 bg-red-50 text-red-600 rounded hover:bg-red-100">
+            Archive Lead
+          </button>
+        )}
+      </div>
+
+      {error && <div className="p-4 bg-red-100 text-red-700 rounded">{error}</div>}
+
+      <div className="bg-white p-6 border rounded-lg shadow-sm">
+        <h2 className="text-lg font-semibold mb-4">Lead Details</h2>
+        <div className="grid grid-cols-2 gap-4">
+          <Input label="Child Name" name="child_name" value={lead.child_name} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Parent Name" name="parent_name" value={lead.parent_name} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Child Age" name="child_age" type="number" value={lead.child_age} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Phone" name="phone" value={lead.phone} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          <Input label="Email" name="email" value={lead.email || ''} onChange={handleLeadChange} disabled={isClosed && !isNew} />
+          
+          <Select label="Status" name="status" value={lead.status} onChange={handleLeadChange} disabled={isClosed && !isNew} options={['New', 'Contacted', 'Demo Scheduled', 'Demo Completed', 'Converted', 'Lost']} />
+          <Select label="Centre" name="preferred_centre" value={lead.preferred_centre} onChange={handleLeadChange} disabled={isClosed && !isNew} options={['Downtown', 'Westside', 'East End', 'North Hills']} />
+          <Select label="Owner" name="assigned_owner" value={lead.assigned_owner} onChange={handleLeadChange} disabled={isClosed && !isNew} options={['Alice', 'Bob', 'Charlie', 'Diana']} />
+          
+          <div className="col-span-2">
+            <label className="block text-sm text-gray-600 mb-1">Notes</label>
+            <textarea 
+              name="notes"
+              value={lead.notes}
+              onChange={handleLeadChange}
+              className="w-full border rounded p-2 h-24"
+            />
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button onClick={saveLead} className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+            {isNew ? 'Create Lead' : 'Save Changes'}
+          </button>
+        </div>
+      </div>
+
+      {!isNew && (
+        <div className="bg-white p-6 border rounded-lg shadow-sm">
+          <h2 className="text-lg font-semibold mb-4">Follow-ups</h2>
+          
+          <form onSubmit={addFollowUp} className="mb-6 bg-gray-50 p-4 rounded-lg space-y-4">
+            <h3 className="font-medium text-gray-700">Add Follow-up</h3>
+            <div className="grid grid-cols-2 gap-4">
+              <Select label="Channel" value={followUp.channel} onChange={e => setFollowUp({...followUp, channel: e.target.value})} options={['Phone', 'Email', 'In-person']} />
+              <Input label="Outcome" value={followUp.outcome} onChange={e => setFollowUp({...followUp, outcome: e.target.value})} required />
+              <Input label="Next Follow-up Date" type="datetime-local" value={followUp.next_follow_up_date} onChange={e => setFollowUp({...followUp, next_follow_up_date: e.target.value})} />
+              <div className="col-span-2">
+                <label className="block text-sm text-gray-600 mb-1">Notes</label>
+                <textarea value={followUp.notes} onChange={e => setFollowUp({...followUp, notes: e.target.value})} className="w-full border rounded p-2" />
+              </div>
+            </div>
+            <button type="submit" className="px-4 py-2 bg-gray-800 text-white rounded hover:bg-gray-900">Add Entry</button>
+          </form>
+
+          <div className="space-y-4">
+            {lead.follow_ups?.map(fu => (
+              <div key={fu.id} className="border-l-4 border-blue-500 pl-4 py-2">
+                <div className="flex justify-between">
+                  <span className="font-medium">{fu.channel} - {fu.outcome}</span>
+                  <span className="text-sm text-gray-500">{formatKolkataTime(fu.date_time)}</span>
+                </div>
+                <p className="text-gray-700 mt-1">{fu.notes}</p>
+                {fu.next_follow_up_date && (
+                  <div className="text-sm text-blue-600 mt-1">Next Follow-up: {formatKolkataTime(fu.next_follow_up_date)}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
