@@ -10,10 +10,11 @@ export default function LeadList() {
   const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [centreFilter, setCentreFilter] = useState('');
+  const [isArchived, setIsArchived] = useState(false);
 
   useEffect(() => {
     fetchLeads();
-  }, [page, statusFilter, centreFilter]);
+  }, [page, statusFilter, centreFilter, isArchived]);
 
   const fetchLeads = async () => {
     try {
@@ -22,7 +23,8 @@ export default function LeadList() {
         params: {
           page,
           status: statusFilter,
-          preferred_centre: centreFilter
+          preferred_centre: centreFilter,
+          is_archived: isArchived
         }
       });
       setLeads(res.data.results);
@@ -86,6 +88,15 @@ export default function LeadList() {
           <option value="Westside">Westside</option>
           <option value="East End">East End</option>
           <option value="North Hills">North Hills</option>
+        </select>
+        
+        <select 
+          className="border rounded p-2 bg-white ml-auto"
+          value={isArchived ? 'archived' : 'active'}
+          onChange={(e) => { setIsArchived(e.target.value === 'archived'); setPage(1); }}
+        >
+          <option value="active">Active Leads</option>
+          <option value="archived">Archived Leads</option>
         </select>
       </div>
 

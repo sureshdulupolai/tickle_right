@@ -15,8 +15,11 @@ class LeadViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = self.queryset
-        is_archived = self.request.query_params.get('is_archived', 'false').lower() == 'true'
-        qs = qs.filter(is_archived=is_archived)
+        
+        if 'pk' not in self.kwargs:
+            is_archived = self.request.query_params.get('is_archived', 'false').lower() == 'true'
+            qs = qs.filter(is_archived=is_archived)
+
 
         centre = self.request.query_params.get('preferred_centre')
         if centre:
@@ -71,9 +74,17 @@ class LeadViewSet(viewsets.ModelViewSet):
         writer = csv.writer(response)
         writer.writerow(['ID', 'Parent Name', 'Child Name', 'Age', 'Phone', 'Email', 'Centre', 'Source', 'Owner', 'Status', 'Next Follow Up', 'Created At'])
         
+        import datetime
         for lead in qs:
-            next_follow_up = lead.next_follow_up_date.isoformat() if lead.next_follow_up_date else ''
-            created_at = lead.created_at.isoformat() if lead.created_at else ''
+            if lead.next_follow_up_date:
+                next_follow_up = lead.next_follow_up_date.astimezone(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+            else:
+                next_follow_up = ''
+                
+            if lead.created_at:
+                created_at = lead.created_at.astimezone(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+            else:
+                created_at = ''
             
             writer.writerow([
                 lead.id, lead.parent_name, lead.child_name, lead.child_age,
